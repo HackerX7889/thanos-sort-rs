@@ -23,5 +23,3 @@ jobs:
         run: cargo build --verbose
       - name: Tests
         run: cargo test --verbose
-      - name: Run
-        run: cargo run --verbose
