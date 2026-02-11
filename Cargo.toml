@@ -11,7 +11,7 @@ documentation = "https://docs.rs/thanos-sort"
 readme = "README.md"
 keywords = ["sorting", "thanos", "joke", "algorithm", "perfectly-balanced"]
 categories = ["algorithms", "rust-patterns", "simulation"]
-exclude = [".gitignore", ".github/", "tests/", "benches/"]
+exclude = [".gitignore", ".github/", "tests/", "benches/", "Cargo.toml.orig", ".cargo_vcs_info.json"]
 
 [dependencies]
 rand = "0.10.0"
