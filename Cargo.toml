@@ -1,12 +1,25 @@
 [package]
 name = "thanos-sort"
 version = "0.1.0"
+authors = ["HackerX"]
 edition = "2024"
-description = "🗿 Thanos Sort: Perfectly balanced, as all things should be. (JOKE CRATE - DO NOT USE FOR REAL SORTING)"
+description = "🗿 Perfectly balanced sorting - repeatedly snaps away half the elements until one survivor remains"
 license = "MIT"
 repository = "https://github.com/HackerX7889/thanos-sort-rs"
-keywords = ["joke", "thanos", "sort", "algorithm"]
-categories = ["algorithms"]
+homepage = "https://github.com/HackerX7889/thanos-sort-rs"
+documentation = "https://docs.rs/thanos-sort"
+readme = "README.md"
+keywords = ["sorting", "thanos", "joke", "algorithm", "perfectly-balanced"]
+categories = ["algorithms", "rust-patterns", "simulation"]
+exclude = [".gitignore", ".github/", "tests/", "benches/"]
 
 [dependencies]
 rand = "0.10.0"
+
+[profile.release]
+lto = true
+opt-level = 3
+codegen-units = 1
+
+[badges]
+maintenance = { status = "passively-maintained" }
