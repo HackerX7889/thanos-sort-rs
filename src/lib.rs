@@ -1,3 +1,7 @@
+#![doc = include_str!("../README.md")]
+#![deny(missing_docs)]
+#![warn(rustdoc::missing_crate_level_docs)]
+
 //! # Thanos Sort 🗿
 //!
 //! **⚠️ WARNING: THIS CRATE IS A JOKE. DO NOT USE FOR ACTUAL SORTING.⚠️**
@@ -30,6 +34,7 @@
 //! ```
 //!
 //! **Use `data.sort_unstable()` instead.**
+extern crate self as thanos_sort;
 
 use rand::seq::SliceRandom;
 

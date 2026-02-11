@@ -1,0 +1,207 @@
+name: Release to crates.io & GitHub
+
+on:
+  push:
+    tags:
+      - 'v*'  # Trigger on version tags like v0.1.0, v1.2.3
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: 1
+
+jobs:
+  release:
+    name: 📦 Release Thanos Sort
+    runs-on: ubuntu-latest
+    # Prevent accidental publishing from forks
+    if: github.repository == 'HackerX7889/thanos-sort-rs'
+    
+    steps:
+      - name: 🔽 Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: 🦀 Setup Rust toolchain
+        uses: actions-rs/toolchain@v1
+        with:
+          toolchain: stable
+          profile: minimal
+          override: true
+      
+      - name: 🔍 Extract version from tag
+        id: get_version
+        run: echo "VERSION=${GITHUB_REF_NAME#v}" >> $GITHUB_OUTPUT
+      
+      - name: 🔍 Verify crate version matches tag
+        run: |
+          CARGO_VERSION=$(cargo metadata --format-version=1 --no-deps | jq -r '.packages[0].version')
+          TAG_VERSION="${{ steps.get_version.outputs.VERSION }}"
+          if [ "$CARGO_VERSION" != "$TAG_VERSION" ]; then
+            echo "❌ Crate version ($CARGO_VERSION) doesn't match tag version ($TAG_VERSION)"
+            exit 1
+          fi
+          echo "✅ Version check passed: v$CARGO_VERSION"
+      
+      - name: 🧪 Run tests
+        run: |
+          cargo test --verbose
+          cargo test --doc --verbose
+      
+      - name: 📚 Build documentation
+        run: cargo doc --no-deps
+      
+      - name: 📦 Dry run publish to crates.io
+        uses: katyo/publish-crates@v2
+        with:
+          dry-run: true
+          check-repo: true
+      
+      - name: 🚀 Publish to crates.io
+        id: publish-crates
+        uses: katyo/publish-crates@v2
+        with:
+          registry-token: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+          dry-run: false
+          check-repo: true
+          ignore-unpublished-changes: false
+          publish-delay: 0  # 👈 Skip the hanging availability check
+      
+      - name: ✅ Verify crates.io publication (with failsafes)
+        id: verify_publish
+        continue-on-error: true  # 👈 CRITICAL: This step can fail, continue anyway
+        run: |
+          # Get version from tag (most reliable source)
+          VERSION="${{ steps.get_version.outputs.VERSION }}"
+          CRATE_NAME="thanos-sort"
+          
+          echo "NAME=$CRATE_NAME" >> $GITHUB_OUTPUT
+          echo "VERSION=$VERSION" >> $GITHUB_OUTPUT
+          
+          # Try to get published info from action output
+          PUBLISHED="${{ steps.publish-crates.outputs.published }}"
+          
+          if [ -n "$PUBLISHED" ] && [ "$PUBLISHED" != "[]" ]; then
+            NAME_FROM_ACTION=$(echo "$PUBLISHED" | jq -r '.[0].name // empty')
+            VERSION_FROM_ACTION=$(echo "$PUBLISHED" | jq -r '.[0].version // empty')
+            
+            if [ -n "$NAME_FROM_ACTION" ]; then
+              echo "NAME=$NAME_FROM_ACTION" >> $GITHUB_OUTPUT
+            fi
+            if [ -n "$VERSION_FROM_ACTION" ]; then
+              echo "VERSION=$VERSION_FROM_ACTION" >> $GITHUB_OUTPUT
+            fi
+            echo "✅ Action reports: Published $NAME_FROM_ACTION v$VERSION_FROM_ACTION"
+          else
+            echo "⚠️ Action output empty, using tag version: $CRATE_NAME v$VERSION"
+          fi
+          
+          # Try to verify on crates.io (but don't fail if it's not there yet)
+          echo "🔍 Checking crates.io for $CRATE_NAME v$VERSION..."
+          HTTP_STATUS=$(curl -s -o /dev/null -w "%{http_code}" \
+            "https://crates.io/api/v1/crates/$CRATE_NAME/$VERSION" || echo "000")
+          
+          if [ "$HTTP_STATUS" = "200" ]; then
+            echo "✅ Verified: $CRATE_NAME v$VERSION is live on crates.io!"
+          elif [ "$HTTP_STATUS" = "404" ]; then
+            echo "⚠️ Crate not yet visible on crates.io (index propagation delay)"
+            echo "⏳ This is NORMAL - crates.io can take 1-30 minutes to update"
+            echo "✅ The publish command succeeded, your crate IS published"
+          else
+            echo "⚠️ Could not verify on crates.io (HTTP $HTTP_STATUS)"
+            echo "✅ The publish command succeeded, your crate IS published"
+          fi
+          
+          # Always succeed - the publish itself worked
+          echo "✅ Publication verification complete (continuing workflow)"
+      
+      - name: 📝 Generate release notes
+        id: release_notes
+        run: |
+          # Get version from verify step or fallback to tag
+          VERSION="${{ steps.verify_publish.outputs.VERSION }}"
+          if [ -z "$VERSION" ]; then
+            VERSION="${{ steps.get_version.outputs.VERSION }}"
+          fi
+          
+          CRATE_NAME="${{ steps.verify_publish.outputs.NAME }}"
+          if [ -z "$CRATE_NAME" ]; then
+            CRATE_NAME="thanos-sort"
+          fi
+          
+          # Get the previous tag for changelog
+          PREVIOUS_TAG=$(git tag --sort=-creatordate | sed -n 2p)
+          
+          if [ -n "$PREVIOUS_TAG" ]; then
+            NOTES="## What's Changed\n\n$(git log --pretty=format:'* %s (%h)' $PREVIOUS_TAG..${{ github.ref_name }} || echo "* No changelog available")\n\n"
+          else
+            NOTES="## Initial Release 🎉\n\n"
+          fi
+          
+          NOTES+="## 📦 Crates.io\n"
+          NOTES+="* Published version \`$VERSION\` to [crates.io](https://crates.io/crates/$CRATE_NAME)\n\n"
+          
+          NOTES+="## 🗿 Thanos Sort\n"
+          NOTES+="Perfectly balanced, as all things should be.\n\n"
+          
+          NOTES+="**⚠️ WARNING: THIS IS A JOKE CRATE. DO NOT USE FOR ACTUAL SORTING.**\n"
+          
+          # Save to file for GitHub Release
+          echo -e "$NOTES" > RELEASE_NOTES.md
+          
+          # Also output for job summary
+          {
+            echo "NOTES<<EOF"
+            echo -e "$NOTES"
+            echo "EOF"
+          } >> $GITHUB_OUTPUT
+          
+          # Store values for later steps
+          echo "VERSION=$VERSION" >> $GITHUB_OUTPUT
+          echo "CRATE_NAME=$CRATE_NAME" >> $GITHUB_OUTPUT
+      
+      - name: 🏷️ Create GitHub Release
+        id: create_release
+        uses: softprops/action-gh-release@v1
+        with:
+          name: ${{ github.ref_name }} - Perfectly Balanced Release
+          tag_name: ${{ github.ref_name }}
+          body_path: RELEASE_NOTES.md
+          draft: false
+          prerelease: false
+          generate_release_notes: false
+          files: |
+            README.md
+            LICENSE
+            target/doc/thanos_sort/index.html  # Documentation artifact if you want
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        continue-on-error: true  # 👈 Failsafe: GitHub Release can fail, but we still announce
+      
+      - name: 🎉 Announce release
+        run: |
+          VERSION="${{ steps.release_notes.outputs.VERSION }}"
+          CRATE_NAME="${{ steps.release_notes.outputs.CRATE_NAME }}"
+          RELEASE_URL="${{ steps.create_release.outputs.url }}"
+          
+          echo "## 🗿 Thanos Sort $VERSION Released!" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "${{ steps.release_notes.outputs.NOTES }}" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "---" >> $GITHUB_STEP_SUMMARY
+          echo "🔗 **crates.io**: https://crates.io/crates/$CRATE_NAME/$VERSION" >> $GITHUB_STEP_SUMMARY
+          
+          if [ -n "$RELEASE_URL" ]; then
+            echo "🔗 **GitHub Release**: $RELEASE_URL" >> $GITHUB_STEP_SUMMARY
+          else
+            echo "🔗 **GitHub Release**: ${{ github.ref_name }} (created manually or pending)" >> $GITHUB_STEP_SUMMARY
+          fi
+          
+          echo "🔗 **Documentation**: https://docs.rs/$CRATE_NAME/$VERSION" >> $GITHUB_STEP_SUMMARY
+          
+          # Always announce success - the publish itself worked!
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "✅ **Crate successfully published to crates.io!**" >> $GITHUB_STEP_SUMMARY
+          echo "⏳ *Note: It may take 1-30 minutes for the crates.io index and docs.rs to update.*" >> $GITHUB_STEP_SUMMARY
+

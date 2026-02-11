@@ -44,7 +44,7 @@ Add this to your `Cargo.toml`:
 
 ```toml
 [dependencies]
-thanos-sort = "0.1.0"
+thanos-sort = "0.1.1"
 ```
 
 ## API Reference

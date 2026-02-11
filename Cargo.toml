@@ -1,6 +1,6 @@
 [package]
 name = "thanos-sort"
-version = "0.1.0"
+version = "0.1.1"
 authors = ["HackerX"]
 edition = "2024"
 description = "🗿 Perfectly balanced sorting - repeatedly snaps away half the elements until one survivor remains"
@@ -12,6 +12,19 @@ readme = "README.md"
 keywords = ["sorting", "thanos", "joke", "algorithm", "perfectly-balanced"]
 categories = ["algorithms", "rust-patterns", "simulation"]
 exclude = [".gitignore", ".github/", "tests/", "benches/", "Cargo.toml.orig", ".cargo_vcs_info.json"]
+
+[package.metadata.docs.rs]
+# Build with all features
+all-features = true
+# Target stable Rust
+rustc-args = ["--cfg", "docsrs"]
+rustdoc-args = ["--cfg", "docsrs"]
+# Use stable toolchain
+default-target = "x86_64-unknown-linux-gnu"
+
+[lib]
+name = "thanos_sort"
+path = "src/lib.rs"
 
 [dependencies]
 rand = "0.10.0"
