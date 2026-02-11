@@ -1,5 +1,9 @@
 # Thanos Sort 🗿
 
+[![crates.io](https://img.shields.io/crates/v/thanos-sort.svg)](https://crates.io/crates/thanos-sort)
+[![docs.rs](https://docs.rs/thanos-sort/badge.svg)](https://docs.rs/thanos-sort)
+[![MIT license](https://img.shields.io/crates/l/thanos-sort.svg)](./LICENSE)
+
 **⚠️ WARNING: THIS CRATE IS A JOKE. DO NOT USE FOR ACTUAL SORTING.⚠️**
 
 Thanos Sort "sorts" by repeatedly snapping away half the elements until one survivor remains. Perfectly balanced, as all things should be.
