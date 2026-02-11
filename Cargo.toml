@@ -2,5 +2,11 @@
 name = "thanos-sort"
 version = "0.1.0"
 edition = "2024"
+description = "🗿 Thanos Sort: Perfectly balanced, as all things should be. (JOKE CRATE - DO NOT USE FOR REAL SORTING)"
+license = "MIT"
+repository = "https://github.com/HackerX7889/thanos-sort-rs"
+keywords = ["joke", "thanos", "sort", "algorithm"]
+categories = ["algorithms"]
 
 [dependencies]
+rand = "0.10.0"
