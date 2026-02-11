@@ -172,7 +172,7 @@ for (snap, survivors) in history.iter().enumerate() {
 ```rust
 use thanos_sort::thanos_sort_owned;
 
-fn visualize_thanos_sort<T: std::fmt::Debug>(data: &[T]) {
+fn visualize_thanos_sort<T: std::fmt::Debug + Clone>(data: &[T]) {
     let (survivor, history) = thanos_sort_owned(data);
     
     println!("📊 Thanos Sort Visualization");
